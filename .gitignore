@@ -1,0 +1,20 @@
+# Blender autosave & backup files
+*.blend1
+*.blend2
+*.blend@
+
+# Python cache
+__pycache__/
+*.py[cod]
+.venv/
+
+# OS & Editor metadata
+.DS_Store
+Thumbs.db
+Desktop.ini
+.vscode/
+.idea/
+
+# Local heavy renders, intermediate uncompressed stems, and raw recordings
+# (Final video deliverables are distributed separately to keep repository size lightweight)
+render projek/

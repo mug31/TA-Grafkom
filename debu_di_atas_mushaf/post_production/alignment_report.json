@@ -1,0 +1,194 @@
+[
+  {
+    "id": 1,
+    "char": "Abu",
+    "out_file": "line_01_abu.wav",
+    "video_start": 12.64,
+    "video_end": 16.924,
+    "orig_dur": 10.4,
+    "trim_range": [
+      4.3,
+      8.78
+    ],
+    "final_dur": 4.284,
+    "max_dur": 4.25,
+    "atempo": 1.0,
+    "transcript": "Udah pagi lagi ya, Alhamdulillah, tenang kayak biasa."
+  },
+  {
+    "id": 2,
+    "char": "Rami",
+    "out_file": "line_02_rami.wav",
+    "video_start": 17.24,
+    "video_end": 22.045,
+    "orig_dur": 4.89,
+    "trim_range": [
+      0.0,
+      4.89
+    ],
+    "final_dur": 4.805,
+    "max_dur": 5.05,
+    "atempo": 1.0,
+    "transcript": "Hari ke 211 lho, terakhir dibuka pas malam 27 rumadon."
+  },
+  {
+    "id": 3,
+    "char": "Piko",
+    "out_file": "line_03_piko.wav",
+    "video_start": 22.48,
+    "video_end": 27.57,
+    "orig_dur": 10.96,
+    "trim_range": [
+      0.0,
+      9.54
+    ],
+    "final_dur": 5.09,
+    "max_dur": 5.35,
+    "atempo": 1.148,
+    "transcript": "Ya, dulu dia mabis upuh, ada yang ngajih, tapi sekarang sepi cuma tidak jam."
+  },
+  {
+    "id": 4,
+    "char": "Bayu",
+    "out_file": "line_04_bayu.wav",
+    "video_start": 29.15,
+    "video_end": 33.65,
+    "orig_dur": 5.11,
+    "trim_range": [
+      1.34,
+      5.1
+    ],
+    "final_dur": 4.5,
+    "max_dur": 4.75,
+    "atempo": 1.0,
+    "transcript": "Assalamualaikum, boleh numpang enggak, di luar anginnya keceng banget."
+  },
+  {
+    "id": 5,
+    "char": "Abu",
+    "out_file": "line_05_abu.wav",
+    "video_start": 34.4,
+    "video_end": 39.525,
+    "orig_dur": 12.16,
+    "trim_range": [
+      5.18,
+      10.42
+    ],
+    "final_dur": 5.125,
+    "max_dur": 5.65,
+    "atempo": 1.0,
+    "transcript": "Waalaikumsalam, ya masuk masuk masuk, di sini aman, gak ada yang pernah nyentuh"
+  },
+  {
+    "id": 6,
+    "char": "Bayu",
+    "out_file": "line_06_bayu.wav",
+    "video_start": 41.48,
+    "video_end": 44.498,
+    "orig_dur": 3.07,
+    "trim_range": [
+      0.0,
+      2.94
+    ],
+    "final_dur": 3.018,
+    "max_dur": 3.25,
+    "atempo": 1.0,
+    "transcript": "Eh ini bukan apa, kok dia taruh tinggi banget?"
+  },
+  {
+    "id": 7,
+    "char": "Abu",
+    "out_file": "line_07_abu.wav",
+    "video_start": 44.82,
+    "video_end": 48.215,
+    "orig_dur": 10.4,
+    "trim_range": [
+      4.16,
+      8.28
+    ],
+    "final_dur": 3.395,
+    "max_dur": 4.05,
+    "atempo": 1.0,
+    "transcript": "ini al -Quran, benda paling dihormati di rumah ini doang"
+  },
+  {
+    "id": 8,
+    "char": "Bayu",
+    "out_file": "line_08_bayu.wav",
+    "video_start": 49.82,
+    "video_end": 52.888,
+    "orig_dur": 3.35,
+    "trim_range": [
+      0.0,
+      3.32
+    ],
+    "final_dur": 3.068,
+    "max_dur": 3.6,
+    "atempo": 1.0,
+    "transcript": "Bihar mati, tapi kok gak pernah dibuka?"
+  },
+  {
+    "id": 9,
+    "char": "Piko",
+    "out_file": "line_09_piko.wav",
+    "video_start": 56.16,
+    "video_end": 59.33,
+    "orig_dur": 17.8,
+    "trim_range": [
+      12.36,
+      16.2
+    ],
+    "final_dur": 3.17,
+    "max_dur": 3.4,
+    "atempo": 1.0,
+    "transcript": "Kalo nanti dibaca lagi, kita pindah kemana"
+  },
+  {
+    "id": 10,
+    "char": "Rami",
+    "out_file": "line_10_rami.wav",
+    "video_start": 59.66,
+    "video_end": 62.065,
+    "orig_dur": 2.45,
+    "trim_range": [
+      0.0,
+      2.45
+    ],
+    "final_dur": 2.405,
+    "max_dur": 2.5,
+    "atempo": 1.0,
+    "transcript": "Ya, pergi. Memang harusnya begitu."
+  },
+  {
+    "id": 11,
+    "char": "Abu",
+    "out_file": "line_11_abu.wav",
+    "video_start": 62.2,
+    "video_end": 66.735,
+    "orig_dur": 11.52,
+    "trim_range": [
+      4.04,
+      8.7
+    ],
+    "final_dur": 4.535,
+    "max_dur": 4.9,
+    "atempo": 1.0,
+    "transcript": "Astaghfirullah, kita betah di sini justru karena Al -Quran ini ditinggalkan"
+  },
+  {
+    "id": 12,
+    "char": "Abu",
+    "out_file": "line_12_abu.wav",
+    "video_start": 74.66,
+    "video_end": 76.92,
+    "orig_dur": 6.4,
+    "trim_range": [
+      3.06,
+      5.44
+    ],
+    "final_dur": 2.26,
+    "max_dur": 2.25,
+    "atempo": 1.0,
+    "transcript": "Alhamdulillah akhirnya"
+  }
+]
