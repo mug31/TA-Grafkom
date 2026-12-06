@@ -1,6 +1,6 @@
-﻿import os
-REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
-import os, json, subprocess, math
+﻿import os, json, subprocess, math
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+REPO_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, '..', '..'))
 import numpy as np
 import soundfile as sf
 from scipy.signal import butter, sosfiltfilt, resample_poly
@@ -193,7 +193,8 @@ for fn in os.listdir(CLEAN_DIR):
     if fn.startswith("_"):
         os.remove(os.path.join(CLEAN_DIR, fn))
 
-with open(os.path.join(CLEAN_DIR, "alignment_report.json"), "w", encoding="utf-8") as f:
-    json.dump(report, f, indent=2, ensure_ascii=False)
+for out_json in (os.path.join(CLEAN_DIR, "alignment_report.json"), os.path.join(SCRIPT_DIR, "alignment_report.json")):
+    with open(out_json, "w", encoding="utf-8") as f:
+        json.dump(report, f, indent=2, ensure_ascii=False)
 print("DONE! Saved alignment_report.json")
 

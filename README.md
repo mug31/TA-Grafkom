@@ -57,10 +57,11 @@ TA-Grafkom/
 │   │   ├── process_voiceovers.py               # Pembersihan derau spektral (noisereduce) & deteksi kata Whisper
 │   │   ├── realign_phrases.py                  # Penguncian lip-sync sub-klausa (<0.04s) & sintesis menguap Abu
 │   │   ├── make_transparent_overlays.py        # Generator tipografi Arab HarfBuzz (Amiri) transparan Panel 12
-│   │   ├── render_cinematic_v2.py              # Mixer 4-stem audio + breathing hold, cross-dissolve, slow zoom & blur
+│   │   ├── render_cinematic_v2.py              # Mixer 4-stem audio + push-in P08, hold P11, dissolve & blur P12
 │   │   ├── build_blender_vse.py                # Pembangun otomatis timeline multi-track Blender VSE (.blend)
-│   │   ├── alignment_report.json               # Data presisi timestamp awal/akhir ke-12 dialog pada video
-│   │   └── overlays/                           # Aset PNG transparan teks ayat & kutipan moral Panel 12
+│   │   ├── alignment_report.json               # Output referensi timestamp presisi ke-12 dialog (dibaca/ditulis skrip)
+│   │   ├── fonts/                              # Bundel font Amiri-Regular.ttf + lisensi SIL OFL 1.1 (lintas OS)
+│   │   └── overlays/                           # Output referensi PNG transparan Panel 12 (dibaca render_cinematic_v2.py)
 │   └── docs/
 │       ├── Storyboard_Debu_di_Atas_Mushaf_UTS_Cerita.pdf
 │       ├── Storyboard_Debu_di_Atas_Mushaf_UTS_presentasi.pdf
@@ -84,7 +85,7 @@ Seluruh skrip di `debu_di_atas_mushaf/*.py` dirancang bersifat **idempoten** (am
 ### 2. *Audio Mastering, Sub-Phrase Sync, & Cinematic Finishing* (`post_production/`)
 Detail lengkap proses pasca-produksi terdokumentasi pada [`docs/dokumentasi_pascaproduksi_audio_visual.md`](debu_di_atas_mushaf/docs/dokumentasi_pascaproduksi_audio_visual.md):
 * **Pembersihan Derau & *Sub-Phrase Lip-Sync*:** Menghilangkan derau angin kipas dan *hiss* mikrofon menggunakan *spectral gating* (`noisereduce`), membuang *pre-roll* hening, serta mengunci setiap klausa kalimat tepat ke grup *keyframe* bukaan mulut Blender dengan akurasi `< 0,04 detik`.
-* **Tata Suara 4-Stem & Adab Murottal:** Menggabungkan dialog, *foley* ruang (detak jam dinding, hembusan angin jendela, derit pintu kayu, langkah kaki, sapuan kain), akor instrumen *felt-piano* hangat dengan *auto-ducking* (berhenti total pada hening dramatis Panel 8 `0:49.8–0:56.0` dan memudar habis sebelum ayat suci dibacakan), serta lantunan utuh **QS. Al-Furqan [25]: 30** (Syaikh Mishary Rashid Alafasy).
+* **Tata Suara 4-Stem & Adab Murottal:** Menggabungkan dialog, *foley* ruang (detak jam dinding, hembusan angin jendela, derit pintu kayu, langkah kaki, sapuan kain), *continuous room tone* tanpa *dead air*, serta musik latar piano solo akustik **Erik Satie — *Gymnopédie No. 1*** (*Public Domain*, Musopen/Wikimedia Commons) yang mengalir utuh dengan *EQ frequency carving* + *auto-ducking* halus (*breathe-down* lembut di Panel 8 dan *S-curve fade-out* mulus sebelum ayat suci), ditutup lantunan **QS. Al-Furqan [25]: 30** (Syaikh Mishary Rashid Alafasy) dengan *fade-in* lembut & ekor *reverb fade-out* menyatu ke *fade-to-black*.
 * **Transisi Penutup Panel 11 → 12:** Memberikan ruang napas tenang (`~2,2 detik`) pasca dialog terakhir Abu, disambung *cross-dissolve* mulus ke mushaf terbuka, *slow zoom-in* perlahan, *rack-focus depth-of-field blur*, dan kemunculan bertahap *cinematic text overlay* transparan di atas latar mushaf terbuka.
 
 ---
@@ -100,11 +101,20 @@ blender -b debu_di_atas_mushaf_lengkap.blend --python animasi_tokoh.py -- debu_d
 *(Catatan: Jangan menjalankan `siluet_pembaca.py` kecuali berkas eksternal `../mod8_mixamo.blend` tersedia di direktori induk, karena objek siluet sudah tersimpan matang di dalam `debu_di_atas_mushaf_lengkap.blend`).*
 
 ### B. Pipeline Pasca-Produksi Audio-Visual (`debu_di_atas_mushaf/post_production/`)
+
+> **Catatan Prasyarat Aset Lokal:** Direktori kerja `render projek/` (berisi render video mentah `debu_di_atas_mushaf.mp4`, 12 rekaman dubbing mentah `rekaman abu/`, serta berkas audio sumber `audio_assets/`) sengaja dikecualikan melalui `.gitignore` agar ukuran repositori tetap ringan.
+> - Skrip **`make_transparent_overlays.py`** bersifat *standalone* lintas platform (Windows/Linux/WSL/macOS) dan **dapat dijalankan langsung pasca `git clone`** menggunakan bundel `post_production/fonts/Amiri-Regular.ttf` untuk memperbarui PNG di `post_production/overlays/`.
+> - Skrip pemrosesan suara & *mastering* video lainnya membutuhkan struktur aset lokal `render projek/` di *root* repositori, serta secara otomatis menyinkronkan berkas referensi `post_production/alignment_report.json` dan membaca overlay dari `post_production/overlays/`.
+
 ```bash
 pip install numpy scipy soundfile noisereduce pillow imageio-ffmpeg faster-whisper
+
+# 1. Regenerasi overlay tipografi transparan Panel 12 (dapat dijalankan mandiri tanpa render projek/)
+python debu_di_atas_mushaf/post_production/make_transparent_overlays.py
+
+# 2. Pipeline penuh audio mastering & render video final (membutuhkan aset lokal di render projek/)
 python debu_di_atas_mushaf/post_production/process_voiceovers.py
 python debu_di_atas_mushaf/post_production/realign_phrases.py
-python debu_di_atas_mushaf/post_production/make_transparent_overlays.py
 python debu_di_atas_mushaf/post_production/render_cinematic_v2.py
 blender -b --factory-startup --python debu_di_atas_mushaf/post_production/build_blender_vse.py
 ```

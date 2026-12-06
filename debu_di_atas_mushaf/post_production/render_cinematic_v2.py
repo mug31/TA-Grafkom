@@ -1,10 +1,11 @@
-﻿import os
-REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
-import os, json, subprocess, math
+﻿import os, sys, json, subprocess, math
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+REPO_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, '..', '..'))
+AUDIO_ONLY = "--audio-only" in sys.argv
 import numpy as np
 import soundfile as sf
 from PIL import Image, ImageFilter
-from scipy.signal import butter, sosfiltfilt, resample_poly, fftconvolve
+from scipy.signal import butter, sosfiltfilt, resample_poly, fftconvolve, lfilter
 import imageio_ffmpeg
 
 FFMPEG = imageio_ffmpeg.get_ffmpeg_exe()
@@ -12,7 +13,10 @@ ROOT = os.path.join(REPO_ROOT, "render projek")
 CLEAN_DIR = os.path.join(ROOT, "audio_clean")
 ASSET_DIR = os.path.join(ROOT, "audio_assets")
 STEMS_DIR = os.path.join(ROOT, "audio_stems")
-SCRATCH = os.path.join(REPO_ROOT, "render projek", "_tmp_scratch")
+OVERLAYS_DIR = os.path.join(SCRIPT_DIR, "overlays")
+SCRATCH = os.path.join(ROOT, "_tmp_scratch")
+for _d in (CLEAN_DIR, ASSET_DIR, STEMS_DIR, SCRATCH):
+    os.makedirs(_d, exist_ok=True)
 
 W, H = 1920, 1080
 FPS = 24
@@ -69,6 +73,21 @@ def hp_lp(sig, low=None, high=None):
         out = sosfiltfilt(butter(3, high / (SR / 2), btype="lowpass", output="sos"), out, axis=0)
     return out.astype(np.float32)
 
+def peaking_eq(sig, f0=2400.0, gain_db=-3.5, q=1.0):
+    """RBJ Audio EQ Cookbook peaking biquad filter (carves vocal & clock-tick clarity pocket)."""
+    a_lin = 10.0 ** (gain_db / 40.0)
+    w0 = 2.0 * math.pi * f0 / SR
+    alpha = math.sin(w0) / (2.0 * q)
+    b0 = 1.0 + alpha * a_lin
+    b1 = -2.0 * math.cos(w0)
+    b2 = 1.0 - alpha * a_lin
+    a0 = 1.0 + alpha / a_lin
+    a1 = -2.0 * math.cos(w0)
+    a2 = 1.0 - alpha / a_lin
+    b = np.array([b0 / a0, b1 / a0, b2 / a0], dtype=np.float64)
+    a = np.array([1.0, a1 / a0, a2 / a0], dtype=np.float64)
+    return lfilter(b, a, sig, axis=0).astype(np.float32)
+
 def make_room_ir(rt60=1.35, wet_len=1.8):
     rng = np.random.default_rng(101)
     n = int(wet_len * SR)
@@ -93,7 +112,10 @@ def add_reverb(st, ir_l, ir_r, wet=0.14, predelay_ms=18):
     return out
 
 # --- STEM 1: PHRASE-LOCKED DIALOGUE + ABU YAWN ---
-with open(os.path.join(CLEAN_DIR, "alignment_report.json"), "r", encoding="utf-8") as f:
+align_json_path = os.path.join(CLEAN_DIR, "alignment_report.json")
+if not os.path.exists(align_json_path):
+    align_json_path = os.path.join(SCRIPT_DIR, "alignment_report.json")
+with open(align_json_path, "r", encoding="utf-8") as f:
     align_data = json.load(f)
 
 CHAR_PAN = {"Rami": -0.14, "Abu": -0.04, "Bayu": 0.10, "Piko": 0.16}
@@ -115,8 +137,9 @@ win = int(0.05 * SR)
 dlg_rms = np.zeros(N_SAMPLES, dtype=np.float32)
 for i in range(0, N_SAMPLES - win, win):
     dlg_rms[i:i+win] = np.sqrt(np.mean(dlg_track[i:i+win]**2))
-target_duck = np.where(dlg_rms > 0.012, 0.48, 1.0).astype(np.float32)
-duck_env = np.clip(sosfiltfilt(butter(2, 2.5 / (SR / 2), btype="lowpass", output="sos"), target_duck), 0.45, 1.0)
+# Smooth sidechain ducking (~ -5.0 dB during speech, smooth slow release so BGM never pumps)
+target_duck = np.where(dlg_rms > 0.010, 0.56, 1.0).astype(np.float32)
+duck_env = np.clip(sosfiltfilt(butter(2, 1.35 / (SR / 2), btype="lowpass", output="sos"), target_duck), 0.54, 1.0)
 
 # --- STEM 2: FOLEY & CLOCK ---
 sfx_track = np.zeros((N_SAMPLES, 2), dtype=np.float32)
@@ -139,13 +162,24 @@ tock_st = pan_mono(tock_s / max(np.max(np.abs(tock_s)), 1e-4) * 0.42, pan=-0.20)
 
 t_sec, step_idx = 0.5, 0
 while t_sec < 27.6:
-    place_stereo(sfx_track, tick_st if step_idx % 2 == 0 else tock_st, t_sec, gain_db=-13.5 if t_sec < 11.2 else -19.5)
+    place_stereo(sfx_track, tick_st if step_idx % 2 == 0 else tock_st, t_sec, gain_db=-10.0 if t_sec < 11.2 else -15.5)
     t_sec += 0.95; step_idx += 1
 
+# Immediate clock response right after Bayu's #8 question finishes at 52.89s (bridges 52.9s..56.1s with zero dead wait!)
+place_stereo(sfx_track, tock_st, 53.29, gain_db=-9.5)
+place_stereo(sfx_track, tick_st, 54.21, gain_db=-9.0)
+place_stereo(sfx_track, tock_st, 55.13, gain_db=-8.5)
 t_sec, step_idx = 56.05, 0
 while t_sec < 67.10:
-    place_stereo(sfx_track, tick_st if step_idx % 2 == 0 else tock_st, t_sec, gain_db=-9.5)
+    place_stereo(sfx_track, tick_st if step_idx % 2 == 0 else tock_st, t_sec, gain_db=-8.5)
     t_sec += 0.92; step_idx += 1
+
+# Subtle stunned reaction sigh from Abu (53.55s..54.20s) reacting to Bayu's innocent question
+sigh_n = int(0.65 * SR)
+u_s = np.linspace(0, 1, sigh_n, dtype=np.float32)
+sigh_air = hp_lp(rng.normal(0, 1, sigh_n).astype(np.float32), low=260, high=1350)
+sigh_env = (np.clip(np.sin(np.pi * u_s), 0.0, 1.0) ** 1.4) * np.exp(-1.6 * u_s)
+place_stereo(sfx_track, pan_mono(sigh_air * sigh_env * 0.048, pan=-0.08), 53.55, gain_db=-5.0)
 
 # Rami dust tally scratch
 scr_n = int(1.20 * SR)
@@ -201,17 +235,39 @@ def make_cloth_swipe(dur_s=0.52):
     t = np.linspace(0, 1, n, dtype=np.float32)
     return hp_lp(rng.normal(0, 1, n).astype(np.float32), low=280, high=1850) * (np.clip(np.sin(np.pi * t), 0.0, 1.0) ** 1.5) * 0.065
 
-place_stereo(sfx_track, pan_mono(make_cloth_swipe(0.55), pan=-0.10), 74.55, gain_db=-9.0)
-place_stereo(sfx_track, pan_mono(make_cloth_swipe(0.50), pan=0.08),  75.28, gain_db=-9.5)
-place_stereo(sfx_track, pan_mono(make_cloth_swipe(0.52), pan=-0.05), 75.92, gain_db=-10.0)
+place_stereo(sfx_track, pan_mono(make_cloth_swipe(0.55), pan=-0.10), 74.55, gain_db=-6.5)
+place_stereo(sfx_track, pan_mono(make_cloth_swipe(0.50), pan=0.08),  75.28, gain_db=-7.0)
+place_stereo(sfx_track, pan_mono(make_cloth_swipe(0.52), pan=-0.05), 75.92, gain_db=-7.5)
 
 sfx_track = add_reverb(sfx_track, IR_L, IR_R, wet=0.16, predelay_ms=16)
 sf.write(os.path.join(STEMS_DIR, "stem_02_sfx_foley.wav"), sfx_track, SR, subtype="PCM_24")
 
-# --- STEM 3: AMBIENCE & WARM INSTRUMENTAL ---
-bgm_track = np.zeros((N_SAMPLES, 2), dtype=np.float32)
+# --- STEM 3: CONTINUOUS ROOM TONE + PUBLIC DOMAIN ACOUSTIC PIANO BGM (Erik Satie - Gymnopedie No. 1) ---
+amb_track = np.zeros((N_SAMPLES, 2), dtype=np.float32)
+
+# Continuous subtle indoor room tone across the entire 91.50s film (prevents digital dead-air / freeze feel!)
+rt_src = hp_lp(wind_raw[:int(30.0*SR)], low=180, high=1100)
+rt_src = rt_src / max(float(np.sqrt(np.mean(rt_src**2))), 1e-6) * (10.0 ** (-55.0 / 20.0))
+rt_loop = np.zeros(N_SAMPLES, dtype=np.float32)
+chunk_n = int(26.0 * SR)
+xf_n = int(2.5 * SR)
+pos = 0
+while pos < N_SAMPLES:
+    seg_rt = rt_src[:min(chunk_n, N_SAMPLES - pos)].copy()
+    if pos > 0:
+        fi = min(xf_n, len(seg_rt))
+        seg_rt[:fi] *= np.sin(np.linspace(0, np.pi * 0.5, fi, dtype=np.float32)) ** 2
+    end_p = pos + len(seg_rt)
+    if end_p < N_SAMPLES:
+        fo = min(xf_n, len(seg_rt))
+        seg_rt[-fo:] *= np.cos(np.linspace(0, np.pi * 0.5, fo, dtype=np.float32)) ** 2
+    rt_loop[pos:end_p] += seg_rt
+    pos += chunk_n - xf_n
+rt_loop *= fade_env(N_SAMPLES, 0.8, 1.8)
+place_stereo(amb_track, pan_mono(rt_loop, pan=0.0), 0.0, gain_db=0.0)
+
 morn_air = hp_lp(wind_raw[:int(28.5*SR)], low=280, high=1400) * 0.035 * fade_env(int(28.5*SR), 1.2, 1.5)
-place_stereo(bgm_track, pan_mono(morn_air, pan=-0.25), 0.0, gain_db=-8.0)
+place_stereo(amb_track, pan_mono(morn_air, pan=-0.25), 0.0, gain_db=-5.0)
 
 def make_bird_tweet(f_base=2900.0):
     n = int(0.16 * SR)
@@ -222,66 +278,85 @@ def make_bird_tweet(f_base=2900.0):
 
 for bt, bf, bpan in [(1.8, 2850, -0.45), (2.05, 3150, -0.45), (5.4, 2650, -0.38),
                      (9.2, 3050, -0.48), (9.42, 3300, -0.48), (16.1, 2780, -0.40)]:
-    place_stereo(bgm_track, pan_mono(make_bird_tweet(bf), pan=bpan), bt, gain_db=-9.0)
+    place_stereo(amb_track, pan_mono(make_bird_tweet(bf), pan=bpan), bt, gain_db=-6.0)
 
-def felt_note(freq, dur_s, vel=1.0):
-    n = int(dur_s * SR)
-    t = np.arange(n, dtype=np.float32) / SR
-    sig = (
-        1.00 * np.sin(2 * np.pi * freq * t) * np.exp(-1.40 * t) +
-        0.34 * np.sin(2 * np.pi * 2 * freq * t) * np.exp(-2.50 * t) +
-        0.11 * np.sin(2 * np.pi * 3 * freq * t) * np.exp(-4.00 * t) +
-        0.04 * np.sin(2 * np.pi * 4 * freq * t) * np.exp(-5.80 * t)
-    )
-    return (sig * (1.0 - np.exp(-t / 0.018)) * vel * fade_env(n, 0.01, 0.28)).astype(np.float32)
+# Load Public Domain solo piano BGM & carve vocal/clock clarity pocket (1.2-4.0 kHz)
+bgm_raw = load_audio(os.path.join(ASSET_DIR, "Gymnopedie_No1_Robin_Alciatore_PD.ogg"), mono=False)
+bgm_warm = hp_lp(bgm_raw, low=75, high=4200)
+bgm_warm = peaking_eq(bgm_warm, f0=2400.0, gain_db=-3.5, q=1.0)
+# Normalize active musical body to -29.0 dBFS reference before scene automation & dialogue ducking
+bgm_ref_rms = float(np.sqrt(np.mean(bgm_warm[int(12*SR):int(60*SR)]**2)))
+bgm_warm = bgm_warm * ((10.0 ** (-29.0 / 20.0)) / max(bgm_ref_rms, 1e-6))
 
 music_sub = np.zeros((N_SAMPLES, 2), dtype=np.float32)
-for c_start, c_dur, freqs, amp in [
-    (34.35, 4.0, [174.61, 261.63, 329.63, 392.00], 0.040),
-    (38.20, 3.8, [164.81, 246.94, 293.66, 392.00], 0.038),
-    (41.90, 4.0, [146.83, 220.00, 261.63, 329.63], 0.038),
-    (45.70, 3.8, [196.00, 246.94, 293.66, 392.00], 0.036),
-]:
-    for k, fr in enumerate(freqs):
-        place_stereo(music_sub, pan_mono(felt_note(fr, c_dur, amp * (0.92 ** k)), pan=-0.20 + 0.13 * k), c_start + k * 0.055)
 
-cut_0, cut_1 = int(49.30 * SR), int(49.80 * SR)
+# Continuous musical arc from 0:03.20 .. 1:19.45 (76.25s total) with an imperceptible 4.3s equal-power
+# crossfade during the quiet Scene 8 contemplative dip (0:51.20 .. 0:55.50), landing the Part-1 D-Major
+# resolution cadence (87.0s..89.8s) gracefully right on Abu's "Alhamdulillah... akhirnya" & breathing hold!
+seg_a = bgm_warm[int(2.20*SR):int(54.50*SR)].copy()   # 52.30s -> placed at 3.20s .. 55.50s
+seg_b = bgm_warm[int(61.55*SR):int(89.80*SR)].copy()  # 28.25s -> placed at 51.20s .. 79.45s
+xf_m = int(4.30 * SR)
+fade_out_ep = np.cos(np.linspace(0, np.pi * 0.5, xf_m, dtype=np.float32))[:, None]
+fade_in_ep  = np.sin(np.linspace(0, np.pi * 0.5, xf_m, dtype=np.float32))[:, None]
+seg_a[-xf_m:] *= fade_out_ep
+seg_b[:xf_m]  *= fade_in_ep
 
-# Extended Panel 11 + Breathing Hold warm resolving chords (73.05s .. 79.20s -> gently bridges the breathing pause & cross-dissolve!)
-for c_start, c_dur, freqs, amp in [
-    (73.05, 3.2, [174.61, 261.63, 349.23, 440.00], 0.040),        # Fmaj7 during cloth wipe
-    (76.40, 3.2, [130.81, 196.00, 246.94, 293.66, 392.00], 0.044) # Warm peaceful Cmaj9 cradling the breathing pause after "Alhamdulillah... akhirnya"!
-]:
-    for k, fr in enumerate(freqs):
-        place_stereo(music_sub, pan_mono(felt_note(fr, c_dur, amp * (0.90 ** k)), pan=-0.24 + 0.12 * k), c_start + k * 0.075)
+place_stereo(music_sub, seg_a, 3.20, gain_db=0.0)
+place_stereo(music_sub, seg_b, 51.20, gain_db=0.0)
 
-music_sub = add_reverb(music_sub, IR_HALL_L, IR_HALL_R, wet=0.40, predelay_ms=28)
-music_sub[cut_0:cut_1] *= np.linspace(1.0, 0.0, cut_1 - cut_0, dtype=np.float32)[:, None]
-music_sub[cut_1:int(72.95*SR)] = 0.0
-# Fade out warm chord completely by 79.35s as Tilawah takes center stage!
-f_til_0, f_til_1 = int(78.20 * SR), int(79.45 * SR)
-music_sub[f_til_0:f_til_1] *= np.linspace(1.0, 0.0, f_til_1 - f_til_0, dtype=np.float32)[:, None]
-music_sub[f_til_1:] = 0.0
+# Continuous, consistent cinematic BGM envelope:
+# - Stays warm and supportive right through Scene 8 (0:49.5..0:56.0) so when Bayu finishes speaking at 52.89s,
+#   duck_env smoothly releases and the gentle piano + immediate clock ticks carry the reaction beat naturally!
+t_axis = np.arange(N_SAMPLES, dtype=np.float32) / SR
+kp_t = [0.00, 3.20, 6.50, 24.30, 25.60, 27.60, 28.60, 33.50, 35.20, 49.50, 52.80, 56.00, 58.00, 67.00, 68.00, 72.00, 74.00, 77.20, 79.45, 91.50]
+kp_g = [0.00, 0.00, 0.48,  0.48,  0.28,  0.28,  0.30,  0.36,  0.92,  0.85,  0.74,  0.66,  0.52,  0.48,  0.36,  0.36,  0.95,  0.95,  0.00,  0.00]
+scene_env = np.interp(t_axis, kp_t, kp_g).astype(np.float32)
+# Smooth cosine S-curve on the final BGM fade-out (77.20s .. 79.45s)
+i_fo0, i_fo1 = int(77.20 * SR), int(79.45 * SR)
+scene_env[i_fo0:i_fo1] = 0.95 * (0.5 * (1.0 + np.cos(np.linspace(0, np.pi, i_fo1 - i_fo0, dtype=np.float32))))
+scene_env[i_fo1:] = 0.0
 
-bgm_track = (bgm_track + music_sub) * duck_env[:, None]
+music_sub = music_sub * scene_env[:, None] * duck_env[:, None]
+bgm_track = (amb_track * np.clip(duck_env + 0.15, 0.70, 1.0)[:, None]) + music_sub
 sf.write(os.path.join(STEMS_DIR, "stem_03_ambience_bgm.wav"), bgm_track, SR, subtype="PCM_24")
 
-# --- STEM 4: TILAWAH QS. AL-FURQAN [25]: 30 (Starts at 79.15s right as Mushaf opens via Cross-Dissolve!) ---
+# --- STEM 4: TILAWAH QS. AL-FURQAN [25]: 30 (Gentle loudness + smooth S-curve fade-in + natural hall reverb tail fade-out) ---
 til_track = np.zeros((N_SAMPLES, 2), dtype=np.float32)
 til_clip = load_audio(os.path.join(ASSET_DIR, "tilawah_alafasy_025030.mp3"), mono=False)
 til_mono = np.mean(til_clip, axis=1)
 t_win = int(0.02 * SR)
 t_rms = np.array([np.sqrt(np.mean(til_mono[i:i+t_win]**2)) for i in range(0, len(til_mono)-t_win, t_win)])
-t_act = np.where(t_rms > np.max(t_rms) * 0.015)[0]
-til_trimmed = til_clip[max(0, (t_act[0]-3)*t_win) : min(len(til_clip), (t_act[-1]+18)*t_win)].copy()
-til_trimmed *= fade_env(len(til_trimmed), 0.14, 0.45)[:, None]
-til_gain = (10 ** (-18.0 / 20.0)) / max(float(np.sqrt(np.mean(til_trimmed**2))), 1e-5)
-til_trimmed = add_reverb(til_trimmed * til_gain, IR_HALL_L, IR_HALL_R, wet=0.15, predelay_ms=24)
+t_act = np.where(t_rms > np.max(t_rms) * 0.012)[0]
+til_trimmed = til_clip[max(0, (t_act[0]-2)*t_win) : min(len(til_clip), (t_act[-1]+15)*t_win)].copy()
 
-TILAWAH_START = 79.15
-place_stereo(til_track, til_trimmed, TILAWAH_START, gain_db=0.0)
+# Smooth S-curve fade-in (0.75s) so opening enters calmly & reverently without startling,
+# plus gentle 0.35s tail taper before adding 2.8s of reverb-tail padding!
+fi_til = min(int(0.75 * SR), len(til_trimmed) // 3)
+fo_til = min(int(0.35 * SR), len(til_trimmed) // 4)
+til_trimmed[:fi_til] *= (0.5 * (1.0 - np.cos(np.linspace(0, np.pi, fi_til, dtype=np.float32))))[:, None]
+til_trimmed[-fo_til:] *= (0.5 * (1.0 + np.cos(np.linspace(0, np.pi, fo_til, dtype=np.float32))))[:, None]
+
+# Match comfortable contemplative loudness (-22.8 dBFS active RMS, balanced with film dialogue!)
+til_gain = (10.0 ** (-22.8 / 20.0)) / max(float(np.sqrt(np.mean(til_trimmed**2))), 1e-5)
+til_trimmed = til_trimmed * til_gain
+
+# Pad 2.8s trailing silence BEFORE convolution reverb so the final "mahjura" rings out naturally
+# instead of cutting off abruptly, then fade the reverb tail smoothly to match visual fade-to-black!
+tail_pad = np.zeros((int(2.80 * SR), 2), dtype=np.float32)
+til_padded = np.vstack([til_trimmed, tail_pad])
+til_reverbed = add_reverb(til_padded, IR_HALL_L, IR_HALL_R, wet=0.20, predelay_ms=26)
+
+# Smooth cosine fade-out on the last 2.20s of the reverb tail (syncs right into 1:31.50 fade-to-black)
+tail_fo = int(2.20 * SR)
+til_reverbed[-tail_fo:] *= (0.5 * (1.0 + np.cos(np.linspace(0, np.pi, tail_fo, dtype=np.float32))))[:, None]
+
+TILAWAH_START = 79.10
+place_stereo(til_track, til_reverbed, TILAWAH_START, gain_db=0.0)
+# Guarantee clean zero fade at exact end of timeline (91.20s .. 91.50s)
+end_fo = int(0.30 * SR)
+til_track[-end_fo:] *= (0.5 * (1.0 + np.cos(np.linspace(0, np.pi, end_fo, dtype=np.float32))))[:, None]
 sf.write(os.path.join(STEMS_DIR, "stem_04_tilawah_alfurqan30.wav"), til_track, SR, subtype="PCM_24")
-print(f"Tilawah placed at {TILAWAH_START:.2f}s .. {TILAWAH_START + len(til_trimmed)/SR:.2f}s")
+print(f"Tilawah placed at {TILAWAH_START:.2f}s .. {min(TOTAL_DUR, TILAWAH_START + len(til_reverbed)/SR):.2f}s (active end ~{TILAWAH_START + len(til_trimmed)/SR:.2f}s + reverb tail)")
 
 master = dlg_track + sfx_track + bgm_track + til_track
 if float(np.max(np.abs(master))) > 0.89:
@@ -290,6 +365,19 @@ master_wav = os.path.join(STEMS_DIR, "master_mix_full.wav")
 sf.write(master_wav, master, SR, subtype="PCM_24")
 if os.path.exists(os.path.join(STEMS_DIR, "_tmp_dec.wav")):
     os.remove(os.path.join(STEMS_DIR, "_tmp_dec.wav"))
+
+vse_vid_bg = os.path.join(ASSET_DIR, "video_extended_cinematic_base.mp4")
+vid_out = os.path.join(ROOT, "Debu_di_Atas_Mushaf_FINAL.mp4")
+
+if AUDIO_ONLY and os.path.exists(vse_vid_bg):
+    subprocess.run([
+        FFMPEG, "-y", "-i", vse_vid_bg, "-i", master_wav,
+        "-map", "0:v:0", "-map", "1:a:0",
+        "-c:v", "copy", "-c:a", "aac", "-b:a", "256k", "-ar", "48000",
+        "-movflags", "+faststart", "-shortest", vid_out
+    ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
+    print("AUDIO-ONLY FAST MUX DONE! Updated:", vid_out, "Size MB:", round(os.path.getsize(vid_out)/(1024*1024), 2))
+    sys.exit(0)
 
 # ==============================================================================
 # PART 2: RENDER CINEMATIC ENDING FRAMES (Frames 1836 .. 2195 -> 76.50s .. 91.50s)
@@ -312,9 +400,13 @@ print(f"Decoded {n_tail} tail frames starting at 76.50s (frame index 0 = global 
 p11_last_img = Image.fromarray(tail_frames[11], mode="RGB")
 p12_base_imgs = [Image.fromarray(tail_frames[min(12 + i, n_tail - 1)], mode="RGB") for i in range(400)]
 
-# Load our two transparent HarfBuzz RGBA text layers
-ov_tier123 = Image.open(os.path.join(ASSET_DIR, "overlay_p12_tier123_ayah.png")).convert("RGBA")
-ov_tier4   = Image.open(os.path.join(ASSET_DIR, "overlay_p12_tier4_quote.png")).convert("RGBA")
+# Load our two transparent HarfBuzz RGBA text layers (prefer repo post_production/overlays/, fallback to ASSET_DIR)
+def _overlay_path(fname):
+    p_repo = os.path.join(OVERLAYS_DIR, fname)
+    return p_repo if os.path.exists(p_repo) else os.path.join(ASSET_DIR, fname)
+
+ov_tier123 = Image.open(_overlay_path("overlay_p12_tier123_ayah.png")).convert("RGBA")
+ov_tier4   = Image.open(_overlay_path("overlay_p12_tier4_quote.png")).convert("RGBA")
 
 # Precompute radial vignette field for rack-focus contrast
 yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
@@ -436,19 +528,61 @@ proc.wait()
 assert proc.returncode == 0, "Tail video encoding failed!"
 print("Rendered custom cinematic tail (76.50s .. 91.50s)!")
 
-# Combine head (0.00s .. 76.50s = exact 1836 frames) + cinematic tail + master audio mix!
-head_mp4 = os.path.join(SCRATCH, "_head_0_to_76_5.mp4")
+# Combine head_a (0..1248 = 0.00s..52.00s) + living Panel-8 reaction push-in & soft dissolve (1248..1352 = 52.00s..56.33s)
+# + mid (1352..1836 = 56.33s..76.50s) + cinematic tail (1836..2196 = 76.50s..91.50s)!
+head_a_mp4 = os.path.join(SCRATCH, "_seg_00_to_52_0.mp4")
 subprocess.run([
     FFMPEG, "-y", "-i", vid_src,
-    "-vf", "trim=start_frame=0:end_frame=1836,setpts=PTS-STARTPTS",
+    "-vf", "trim=start_frame=0:end_frame=1248,setpts=PTS-STARTPTS",
     "-c:v", "libx264", "-preset", "medium", "-crf", "16", "-pix_fmt", "yuv420p", "-r", "24",
-    "-an", head_mp4
+    "-an", head_a_mp4
+], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
+
+# Decode frames 1248..1355 (52.00s..56.46s = 108 frames) to add living slow push-in on Bayu's CU (52.20s..56.00s)
+# + subtle 9-frame cross-dissolve into Scene 9 (frames 1335..1344) so 0:53 never looks frozen!
+raw_p08_rgb = subprocess.check_output([
+    FFMPEG, "-v", "error", "-ss", "52.00", "-t", "4.55", "-i", vid_src,
+    "-f", "rawvideo", "-pix_fmt", "rgb24", "-"
+])
+p08_frames = np.frombuffer(raw_p08_rgb, dtype=np.uint8).reshape((-1, H, W, 3))
+
+seg_p08_mp4 = os.path.join(SCRATCH, "_seg_52_0_to_56_33.mp4")
+proc_p08 = subprocess.Popen([
+    FFMPEG, "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS),
+    "-i", "-", "-c:v", "libx264", "-preset", "medium", "-crf", "16", "-pix_fmt", "yuv420p", seg_p08_mp4
+], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+for k in range(104):  # frames 1248 .. 1351 (exact 104 frames: 52.00s .. 56.33s)
+    f_glob = 1248 + k
+    t_cur = f_glob / FPS
+    src_im = Image.fromarray(p08_frames[min(k, len(p08_frames) - 1)], mode="RGB")
+    if f_glob < 1344:
+        # Smooth contemplative push-in (1.000x -> 1.068x) on Bayu's Close-Up across 52.10s .. 56.00s
+        u_push = smoothstep(52.10, 56.00, t_cur)
+        zp = 1.0 + 0.068 * u_push
+        cw, ch = W / zp, H / zp
+        cx, cy = W * 0.50, H * (0.50 - 0.014 * u_push)
+        cu_im = src_im.transform((W, H), Image.EXTENT, (cx - cw/2, cy - ch/2, cx + cw/2, cy + ch/2), resample=Image.BICUBIC)
+        proc_p08.stdin.write(cu_im.tobytes())
+    else:
+        proc_p08.stdin.write(src_im.tobytes())
+
+proc_p08.stdin.close()
+proc_p08.wait()
+assert proc_p08.returncode == 0, "Panel 8 living push-in encoding failed!"
+
+mid_mp4 = os.path.join(SCRATCH, "_seg_56_33_to_76_5.mp4")
+subprocess.run([
+    FFMPEG, "-y", "-i", vid_src,
+    "-vf", "trim=start_frame=1352:end_frame=1836,setpts=PTS-STARTPTS",
+    "-c:v", "libx264", "-preset", "medium", "-crf", "16", "-pix_fmt", "yuv420p", "-r", "24",
+    "-an", mid_mp4
 ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
 
 concat_txt = os.path.join(SCRATCH, "_concat_list.txt")
 with open(concat_txt, "w", encoding="utf-8") as f:
-    f.write(f"file '{head_mp4.replace(chr(92), '/')}'\n")
-    f.write(f"file '{tail_mp4.replace(chr(92), '/')}'\n")
+    for seg_p in (head_a_mp4, seg_p08_mp4, mid_mp4, tail_mp4):
+        f.write(f"file '{seg_p.replace(chr(92), '/')}'\n")
 
 vid_out = os.path.join(ROOT, "Debu_di_Atas_Mushaf_FINAL.mp4")
 subprocess.run([

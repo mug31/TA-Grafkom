@@ -1,11 +1,12 @@
-﻿import os
-REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
-import bpy, os, json
+﻿import bpy, os, json
 
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+REPO_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, '..', '..'))
 ROOT = os.path.join(REPO_ROOT, "render projek")
 CLEAN_DIR = os.path.join(ROOT, "audio_clean")
 ASSET_DIR = os.path.join(ROOT, "audio_assets")
 STEMS_DIR = os.path.join(ROOT, "audio_stems")
+os.makedirs(ROOT, exist_ok=True)
 OUT_BLEND = os.path.join(ROOT, "Debu_di_Atas_Mushaf_VSE_Mix.blend")
 
 sc = bpy.context.scene
@@ -35,7 +36,10 @@ CHAR_CH = {"Abu": 5, "Rami": 6, "Piko": 7, "Bayu": 8}
 # Abu's sleepy yawn at 11.36s
 seqs.new_sound("#00_Abu_Yawn", os.path.join(CLEAN_DIR, "abu_yawn_p03.wav"), 5, int(round(11.36 * 24)) + 1)
 
-with open(os.path.join(CLEAN_DIR, "alignment_report.json"), "r", encoding="utf-8") as f:
+align_json = os.path.join(CLEAN_DIR, "alignment_report.json")
+if not os.path.exists(align_json):
+    align_json = os.path.join(SCRIPT_DIR, "alignment_report.json")
+with open(align_json, "r", encoding="utf-8") as f:
     align_data = json.load(f)
 
 for item in align_data:

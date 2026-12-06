@@ -1,6 +1,6 @@
-﻿import os
-REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
-import os, json, subprocess, math
+﻿import os, json, subprocess, math
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+REPO_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, '..', '..'))
 import numpy as np
 import soundfile as sf
 from scipy.signal import butter, sosfiltfilt, resample_poly
@@ -11,6 +11,7 @@ FFMPEG = imageio_ffmpeg.get_ffmpeg_exe()
 ROOT = os.path.join(REPO_ROOT, "render projek")
 CLEAN_DIR = os.path.join(ROOT, "audio_clean")
 RAW_DIR = os.path.join(ROOT, "rekaman abu")
+os.makedirs(CLEAN_DIR, exist_ok=True)
 SR = 48000
 
 def fade_io(sig, fi_s=0.025, fo_s=0.045):
@@ -151,8 +152,8 @@ sf.write(os.path.join(CLEAN_DIR, "line_01_abu.wav"), Abu1_synced, SR, subtype="P
 
 # ==============================================================================
 # 2. RE-SYNC #4 BAYU (29.15s .. 33.79s)
-# Wait: look at task-192 for line_04_bayu.wav earlier â€” Whisper hallucinated 'warahmatullahi'
-# on the 16kHz pass, so let's load raw #4 bayu.ogg directly, denoise gently, inspect valleys!
+# Load raw #4 bayu.ogg directly, apply gentle spectral denoise, and split on silent valleys
+# between the three clauses so each clause locks onto Blender's mouth-open keyframe groups:
 # Blender Bayu_mulut DialogGroup 1:
 #   Sub-phrase A ("Assalamu'alaikum..."):          29.16s .. 30.42s (dur 1.26s)
 #   Sub-phrase B ("boleh numpang, nggak?"):        30.75s .. 31.83s (dur 1.08s)
@@ -204,7 +205,7 @@ Bayu6_synced = np.clip(Bayu6_synced * ((10**(-18.0/20)) / max(act6, 1e-4)), -0.8
 sf.write(os.path.join(CLEAN_DIR, "line_06_bayu.wav"), Bayu6_synced, SR, subtype="PCM_24")
 
 # ==============================================================================
-# 4. RE-SYNC #8 BAYU AT 0:49 (49.82s .. 52.93s) â€” PUNCHLINE!
+# 4. RE-SYNC #8 BAYU AT 0:49 (49.82s .. 52.93s) - PUNCHLINE!
 # Blender Bayu_mulut DialogGroup 3:
 #   Sub-phrase A ("Dihormati..."):                  49.82s .. 50.72s (dur 0.90s)
 #   [Mouth closed 50.72s .. 51.05s]
@@ -263,7 +264,10 @@ EXACT_STARTS = {
     12: 74.66,
 }
 
-with open(os.path.join(CLEAN_DIR, "alignment_report.json"), "r", encoding="utf-8") as f:
+rep_src = os.path.join(CLEAN_DIR, "alignment_report.json")
+if not os.path.exists(rep_src):
+    rep_src = os.path.join(SCRIPT_DIR, "alignment_report.json")
+with open(rep_src, "r", encoding="utf-8") as f:
     rep = json.load(f)
 
 for item in rep:
@@ -278,8 +282,9 @@ for item in rep:
     item["video_end"] = round(item["video_start"] + item["final_dur"], 3)
     print(f"FINAL SYNC #{lid:02d} {item['char']:4}: {item['video_start']:6.2f}s .. {item['video_end']:6.2f}s (dur={item['final_dur']:4.2f}s)")
 
-with open(os.path.join(CLEAN_DIR, "alignment_report.json"), "w", encoding="utf-8") as f:
-    json.dump(rep, f, indent=2, ensure_ascii=False)
+for out_json in (os.path.join(CLEAN_DIR, "alignment_report.json"), os.path.join(SCRIPT_DIR, "alignment_report.json")):
+    with open(out_json, "w", encoding="utf-8") as f:
+        json.dump(rep, f, indent=2, ensure_ascii=False)
 
 for fn in os.listdir(CLEAN_DIR):
     if fn.startswith("_"):

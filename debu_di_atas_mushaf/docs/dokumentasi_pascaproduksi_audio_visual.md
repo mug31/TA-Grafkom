@@ -64,16 +64,20 @@ Seluruh jalur suara dibagi menjadi 4 *stem* independen (`48 kHz / 24-bit Stereo`
 
 1. **`stem_01_dialogue.wav`:** Ke-12 dialog bersih + vokal menguap Abu.
 2. **`stem_02_sfx_foley.wav`:**
-   - Detak jam dinding mekanis (`0:00.5–0:27.6` lembut di latar, lalu kembali lebih tegas di Panel 9 `0:56.0–1:07.1` dan **berhenti mendadak** saat pintu dibuka).
+   - Detak jam dinding mekanis (`0:00.5–0:27.6` di latar Babak 1, lalu langsung menjawab pertanyaan Bayu di `0:53.29` dengan ritme tegas sepanjang Panel 8 akhir–Panel 9 `0:53.29–1:07.1`, berhenti mendadak saat pintu dibuka) disertai desah napas kaget halus Abu (`0:53.55`).
    - Bunyi goresan halus debu saat Rami menggores garis ke-211 (`0:17.35`, sinkron dengan kamera `P04_POV`).
    - Embusan angin jendela *stereo-panning* kiri ke kanan saat Bayu masuk berputar (`0:27.9–0:34.5`), disusul efek mendarat empuk (`0:34.88`) dan 3 lompatan kecil di tepi rak (`0:40.75–0:42.08`).
    - Bunyi gagang & engsel pintu kayu terbuka hangat (`1:07.30–1:09.85`), 3 langkah kaki Pembaca (`1:10.85–1:12.18`), serta 3 sapuan kain katun lembut di sampul mushaf (`1:14.55–1:16.45`).
 3. **`stem_03_ambience_bgm.wav`:**
-   - Udara pagi tipis & kicau burung samar dari arah jendela pada Babak 1 (`0:00–0:28`).
-   - Progresi akor *felt-piano* akustik hangat (`Fmaj9 – Em7 – Dm9 – Gadd9`) dengan *envelope auto-ducking* saat tokoh berbicara (`0:34.3–0:49.3`), yang **diputus hening total pada `0:49.8–0:56.0`** untuk menonjolkan keheningan dramatis pasca-pertanyaan Bayu.
-   - Akor resolusi pelepasan hangat (`Fmaj7 – Cmaj9`) pada `1:13.0–1:19.2` yang mengiringi sapuan kain dan jeda napas, lalu **memudar habis sepenuhnya sebelum tilawah masuk** demi menjaga adab mendengarkan Al-Qur'an.
+   - ***Continuous Room Tone*** (udara ruang kamar tipis `~-55 dBFS` sepanjang `0:00–1:31.5`) untuk memastikan ruang audio tetap hidup alami tanpa *digital dead air* di jeda kontemplatif mana pun, ditambah udara pagi & kicau burung samar di Babak 1 (`0:00–0:28`).
+   - Latar musik piano solo akustik **Erik Satie — *Gymnopédie No. 1*** (rekaman *Public Domain* oleh Robin Alciatore via Musopen/Wikimedia Commons) yang mengalir **utuh & konsisten dari `0:03.2` hingga `1:19.45`** dengan ***EQ frequency carving*** (`HPF 75 Hz`, `LPF 4.200 Hz`, *peaking dip* `-3,5 dB` pada `2.400 Hz`) dan ***auto-ducking* halus** (`-5 dB` saat tokoh berbicara, menjaga pemisahan dialog `+9` s/d `+15 dB` di atas musik):
+     - **`0:00.0–0:03.2`:** Detak jam & udara pagi pembuka tampil penuh, lalu BGM *fade-in* halus (`3,3 detik`).
+     - **`0:03.2–0:49.5`:** Mengalir lembut di Babak 1 (mereda tipis saat *"cuma detak jam"* & hembusan angin Bayu) lalu menghangat pada sambutan Abu & keheranan Bayu (`0:34–0:49.5`).
+     - **`0:49.5–0:56.0` (Reaksi Panel 8):** Saat Bayu selesai mengucap *"tapi kok nggak pernah dibuka?"* (`0:52.89`), *auto-ducking* melepas halus sehingga alunan piano hangat (`~-33,5 dBFS`), detak jam dinding (`0:53.29`), dan *slow push-in* kamera (`1.000× → 1.068×`) langsung mengisi ruang reaksi emosional menuju dialog Piko tanpa kesan *freeze*.
+     - **`0:56.0–1:12.5` (Refleksi Panel 9–10):** BGM tetap hadir konsisten di latar (`~-36 dBFS`, `+12 dB` di bawah dialog) berdampingan dengan detak jam, derit pintu kayu, dan langkah kaki.
+     - **`1:12.5–1:19.45` (Resolusi Panel 11):** Mengalun naik hangat menuju kadensa **D Mayor** yang memeluk sapuan kain, bisikan *"Alhamdulillah... akhirnya"*, dan jeda napas, lalu ***fade-out* mulus berpola *S-curve* `2,25 detik` (`1:17.2–1:19.45`)** hingga habis saat tilawah mengambil alih.
 4. **`stem_04_tilawah_alfurqan30.wav`:**
-   - Lantunan murni **QS. Al-Furqan [25]: 30** oleh Syaikh Mishary Rashid Alafasy (`1:19.15–1:29.48`) yang dibiarkan tuntas sempurna hingga huruf terakhir (*"mahjūrā"*) tanpa dipotong di tengah ayat.
+   - Lantunan murni **QS. Al-Furqan [25]: 30** oleh Syaikh Mishary Rashid Alafasy (`1:19.10–1:31.50`) dengan level khidmat seimbang (`-21,9 dBFS` aktif, sejalan dengan dialog film), ***S-curve fade-in* halus `0,75 detik`** agar masuk tenang tanpa mengagetkan, serta ***natural hall reverb tail* (`2,8 detik`) dengan *cosine fade-out* mulus (`1:29.2–1:31.4`)** yang memudar alami seiring *fade-to-black* visual.
 
 ---
 
@@ -94,6 +98,8 @@ Melalui skrip `make_transparent_overlays.py` dan `render_cinematic_v2.py`, bagia
      2. **Terjemahan Bahasa Indonesia** *(putih gading miring)*
      3. **Penanda Surah (`QS. AL-FURQAN [25]: 30`) + Ornamen Garis Intan Emas**
      4. **Kalimat Pesan Moral** (*“Yang paling dihormati bukan yang paling tinggi letaknya, tetapi yang paling sering dibuka.”* — muncul `1,6 detik` sesudah ayat), ditutup *fade-to-black* lembut pada `1:30.15–1:31.50`.
+5. **Pemolesan Editorial & Penataan *Backsound* Akhir (`1:28.84`):**
+   - Di atas keluaran *master* otomatis skrip (`1:31.50`), dilakukan pemolesan editorial akhir secara manual (`Debu_di_Atas_Mushaf_backsound_dan_audio_FINAL_Version.mp4`, **`1:28.84`**, `1080p`) untuk merapatkan jeda transisi pasca-pertanyaan Bayu dari Panel 8 ke Panel 9 (`0:52 → 0:53`) serta menyempurnakan keseimbangan musik latar piano sepanjang film hingga *fade-to-black* akhir.
 
 ---
 
@@ -104,7 +110,8 @@ Seluruh aset pendukung yang digunakan dalam pasca-produksi berstatus bebas royal
 | Aset | Sumber | Lisensi | Penggunaan di Film |
 | :--- | :--- | :--- | :--- |
 | `025030.mp3` (Mishary Rashid Alafasy) | [EveryAyah.com](https://everyayah.com/) | Free Educational / Non-Commercial | Lantunan penutup QS. Al-Furqan [25]: 30 (`1:19.15–1:29.48`) |
+| `Erik Satie - Gymnopédie No. 1` (Robin Alciatore) | [Musopen / Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Erik_Satie_-_gymnopedies_-_la_1_ere._lent_et_douloureux.ogg) | **Public Domain** | Musik latar piano akustik lembut dengan *selective spotting* & *EQ carving* (Babak 1–2 & Panel 11) |
 | `Clock_ticking.ogg` | Wikimedia Commons | **Public Domain** | Detak jam dinding kamar (Babak 1 & Panel 9) |
 | `Door_handle_creaking.ogg` | Wikimedia Commons | **Public Domain** | Efek bukaan pintu kamar di Panel 10 (`1:07.30`) |
 | `Wind_in_Swedish_pine_forest_at_25_mps.ogg` | Wikimedia Commons | **CC BY-SA 4.0** | Dasar tekstur hembusan angin jendela & udara pagi |
-| Font **Amiri** (`Amiri-Regular.ttf`) | Khaled Hosny / Google Fonts | **SIL Open Font License 1.1** | Tipografi kaligrafi naskh ayat Al-Qur'an di Panel 12 |
+| Font **Amiri** (`post_production/fonts/Amiri-Regular.ttf`) | Khaled Hosny / Google Fonts | **SIL Open Font License 1.1** | Tipografi kaligrafi naskh ayat Al-Qur'an di Panel 12 (dibundel di repo) |
